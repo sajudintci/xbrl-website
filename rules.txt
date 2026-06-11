@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Konverter CSV ke XBRL XML</title>
+    <!-- Tailwind CSS untuk Desain Responsif & Modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons untuk Ikon Grafis -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Header / Navigasi -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-600 text-white p-2 rounded-xl">
+                    <i data-lucide="file-json" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">Konverter CSV ke XBRL</h1>
+                    <p class="text-xs text-slate-500">Ubah laporan keuangan CSV menjadi format XBRL XML standar</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 text-xs bg-slate-100 px-3 py-1.5 rounded-full text-slate-600 font-medium">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                <span>Berjalan di Browser Anda (Aman)</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        
+        <!-- Notifikasi Kustom (Ganti Alert) -->
+        <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-10 opacity-0 pointer-events-none transition-all duration-300">
+            <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-3 max-w-md border border-slate-700">
+                <span id="toast-icon" class="text-emerald-400"><i data-lucide="check-circle" class="w-5 h-5"></i></span>
+                <p id="toast-message" class="text-sm font-medium"></p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Kolom Kiri: Input dan Pengaturan (5 Kolom) -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- Area Unggah / Input -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 transition-all hover:shadow-md">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="upload-cloud" class="text-indigo-600 w-5 h-5"></i>
+                            1. Masukkan File CSV
+                        </h2>
+                        <button onclick="loadDemoData()" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 transition">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            Gunakan Data Contoh
+                        </button>
+                    </div>
+
+                    <!-- Kotak Drop File -->
+                    <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center cursor-pointer hover:border-indigo-500 hover:bg-slate-50/50 transition-all group relative">
+                        <input type="file" id="csv-file-input" accept=".csv" class="hidden" onchange="handleFileSelect(event)">
+                        <div class="flex flex-col items-center justify-center space-y-3">
+                            <div class="p-3 bg-indigo-50 rounded-full group-hover:bg-indigo-100 transition-colors">
+                                <i data-lucide="file-text" class="w-8 h-8 text-indigo-600"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <p class="text-sm font-semibold text-slate-700">Klik untuk unggah atau seret file ke sini</p>
+                                <p class="text-xs text-slate-400">Hanya mendukung format file .csv</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Info Format yang Diperlukan -->
+                    <div class="mt-4 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                        <h3 class="text-xs font-semibold text-slate-700 flex items-center gap-1 mb-1">
+                            <i data-lucide="info" class="w-3.5 h-3.5 text-slate-500"></i>
+                            Format Kolom CSV yang Direkomendasikan:
+                        </h3>
+                        <p class="text-[11px] text-slate-500 leading-relaxed font-mono">
+                            Element, Value, Context, Unit, Decimals
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Pengaturan Metadata XBRL -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <h2 class="text-lg font-semibold text-slate-900 flex items-center gap-2 mb-4">
+                        <i data-lucide="settings" class="text-indigo-600 w-5 h-5"></i>
+                        2. Konfigurasi XBRL
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Identitas Perusahaan (Entity ID)</label>
+                            <input type="text" id="config-entity-id" value="IDX-99887766" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Skema Identifikasi (Scheme)</label>
+                            <input type="text" id="config-scheme" value="http://www.idx.co.id/id" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Prefiks Taksonomi</label>
+                                <input type="text" id="config-prefix" value="idx-cor" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Tanggal Pelaporan</label>
+                                <input type="date" id="config-period" value="2026-12-31" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">URI Taksonomi</label>
+                            <input type="text" id="config-taxonomy-uri" value="http://www.idx.co.id/idx/2026-12-31" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Kolom Kanan: Pratinjau CSV & Hasil XML (7 Kolom) -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Pratinjau CSV Aktif -->
+                <div id="section-preview" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 hidden">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="eye" class="text-indigo-600 w-5 h-5"></i>
+                            Pratinjau Data CSV
+                        </h2>
+                        <span id="csv-rows-count" class="bg-indigo-50 text-indigo-700 text-xs font-semibold px-2.5 py-1 rounded-full">0 Baris Terdeteksi</span>
+                    </div>
+
+                    <div class="overflow-x-auto max-h-48 border border-slate-100 rounded-xl">
+                        <table class="min-w-full divide-y divide-slate-200 text-sm">
+                            <thead class="bg-slate-50 sticky top-0">
+                                <tr id="preview-table-header">
+                                    <!-- Header Tabel Dinamis -->
+                                </tr>
+                            </thead>
+                            <tbody id="preview-table-body" class="divide-y divide-slate-100 bg-white">
+                                <!-- Isi Tabel Dinamis -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Hasil Konversi XBRL XML -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col min-h-[400px]">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4 border-b border-slate-100 pb-4">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="code-2" class="text-indigo-600 w-5.5 h-5.5"></i>
+                            <div>
+                                <h2 class="text-lg font-semibold text-slate-900">Hasil Output XBRL XML</h2>
+                                <p class="text-xs text-slate-500">Format XML instan siap pakai</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Aksi XML -->
+                        <div class="flex items-center gap-2 self-end sm:self-auto">
+                            <button onclick="copyToClipboard()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                                <i data-lucide="copy" class="w-4 h-4"></i>
+                                Salin XML
+                            </button>
+                            <button onclick="downloadXBRL()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                Unduh .xml
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Panel Kode Hasil XML -->
+                    <div class="relative flex-grow flex flex-col">
+                        <div class="absolute right-3 top-3 z-10 text-[10px] bg-slate-800 text-slate-400 px-2 py-1 rounded-md font-mono pointer-events-none">
+                            XML
+                        </div>
+                        <textarea id="xml-output" readonly 
+                            class="w-full flex-grow font-mono text-xs p-4 bg-slate-900 text-indigo-300 rounded-xl focus:outline-none border border-slate-800 resize-none leading-relaxed overflow-y-auto" 
+                            style="min-height: 320px; max-height: 550px;"
+                            placeholder="Silakan unggah file CSV atau klik 'Gunakan Data Contoh' untuk melihat hasil konversi XBRL di sini..."></textarea>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-12 py-6">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400">
+            <p>Aplikasi Konverter CSV ke XBRL XML Sederhana - Berbasis Browser Web Standar &copy; 2026</p>
+        </div>
+    </footer>
+
+    <!-- Logika Program Javascript -->
+    <script>
+        // Inisialisasi ikon Lucide
+        lucide.createIcons();
+
+        // Data global yang sedang aktif
+        let parsedCSVData = null;
+
+        // Mendeteksi area Drag & Drop file
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('csv-file-input');
+
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        // Efek visual drag over
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-indigo-500', 'bg-indigo-50/50');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+            if (e.dataTransfer.files.length > 0) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        function handleFileSelect(event) {
+            if (event.target.files.length > 0) {
+                handleFile(event.target.files[0]);
+            }
+        }
+
+        // Memproses file CSV yang dipilih
+        function handleFile(file) {
+            if (!file.name.endsWith('.csv')) {
+                showToast("Format file tidak valid. Unggah file .csv saja.", "alert-triangle");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                processCSVText(text);
+                showToast("File CSV berhasil dimuat!", "check-circle");
+            };
+            reader.readAsText(file);
+        }
+
+        // Memuat dataset tiruan/demo finansial standar Indonesia
+        function loadDemoData() {
+            const demoCSV = `Element,Value,Context,Unit,Decimals
+KasDanSetaraKas,15000000000,current_period,IDR,-3
+PiutangUsaha,4500000000,current_period,IDR,-3
+Persediaan,8000000000,current_period,IDR,-3
+AsetTetap,25000000000,current_period,IDR,-3
+LiabilitasJangkaPendek,6000000000,current_period,IDR,-3
+Ekuitas,46500000000,current_period,IDR,-3
+PendapatanUsaha,12000000000,current_period,IDR,-3
+LabaBersih,2300000000,current_period,IDR,-3`;
+
+            processCSVText(demoCSV);
+            showToast("Data demo finansial berhasil dimuat!", "sparkles");
+        }
+
+        // Parsing String CSV menjadi array JSON sederhana
+        function processCSVText(text) {
+            const lines = text.split(/\r?\n/);
+            if (lines.length === 0 || !lines[0]) {
+                showToast("Data CSV kosong!", "alert-triangle");
+                return;
+            }
+
+            // Identifikasi header kolom
+            const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, ''));
+            const rows = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                // Memisahkan dengan koma dan membersihkan tanda kutip
+                const values = line.split(',').map(v => v.trim().replace(/^["']|["']$/g, ''));
+                
+                const rowObj = {};
+                headers.forEach((header, index) => {
+                    rowObj[header] = values[index] || '';
+                });
+                rows.push(rowObj);
+            }
+
+            parsedCSVData = { headers, rows };
+            
+            // Perbarui visual UI
+            renderPreviewTable();
+            convertCSVToXBRL();
+        }
+
+        // Render tabel pratinjau data CSV di sebelah kanan
+        function renderPreviewTable() {
+            const section = document.getElementById('section-preview');
+            const headerRow = document.getElementById('preview-table-header');
+            const body = document.getElementById('preview-table-body');
+            const countBadge = document.getElementById('csv-rows-count');
+
+            if (!parsedCSVData || parsedCSVData.rows.length === 0) {
+                section.classList.add('hidden');
+                return;
+            }
+
+            section.classList.remove('hidden');
+            countBadge.innerText = `${parsedCSVData.rows.length} Baris Terdeteksi`;
+
+            // Bersihkan konten lama
+            headerRow.innerHTML = '';
+            body.innerHTML = '';
+
+            // Render Header
+            parsedCSVData.headers.forEach(header => {
+                const th = document.createElement('th');
+                th.className = 'px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider bg-slate-50';
+                th.innerText = header;
+                headerRow.appendChild(th);
+            });
+
+            // Render Baris (Maksimal 10 baris untuk kenyamanan visual)
+            const rowsToDisplay = parsedCSVData.rows;
+            rowsToDisplay.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition-colors';
+                
+                parsedCSVData.headers.forEach(header => {
+                    const td = document.createElement('td');
+                    td.className = 'px-4 py-2.5 text-xs text-slate-600 whitespace-nowrap font-medium';
+                    td.innerText = row[header] || '-';
+                    tr.appendChild(td);
+                });
+                body.appendChild(tr);
+            });
+        }
+
+        // Konverter Inti: CSV JSON ke XBRL XML standar
+        function convertCSVToXBRL() {
+            if (!parsedCSVData || parsedCSVData.rows.length === 0) return;
+
+            // Membaca pengaturan metadata konfigurasi saat ini dari input pengguna
+            const entityId = document.getElementById('config-entity-id').value.trim() || 'COMPANY-ID';
+            const scheme = document.getElementById('config-scheme').value.trim() || 'http://standard-scheme.org';
+            const prefix = document.getElementById('config-prefix').value.trim() || 'custom';
+            const periodDate = document.getElementById('config-period').value || '2026-12-31';
+            const taxonomyUri = document.getElementById('config-taxonomy-uri').value.trim() || 'http://tax.standard.com';
+
+            // Ekstrak Konteks (Context) dan Unit unik untuk didefinisikan di bagian atas XBRL
+            const contexts = new Set();
+            const units = new Set();
+            
+            parsedCSVData.rows.forEach(row => {
+                if (row.Context) contexts.add(row.Context);
+                if (row.Unit) units.add(row.Unit);
+            });
+
+            // Mulai merakit XML XBRL
+            let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
+            xml += `<!-- Dibuat Otomatis dengan Konverter CSV ke XBRL -->\n`;
+            xml += `<xbrli:xbrl\n`;
+            xml += `  xmlns:${prefix}="${taxonomyUri}"\n`;
+            xml += `  xmlns:xbrli="http://www.xbrl.org/2003/instance"\n`;
+            xml += `  xmlns:link="http://www.xbrl.org/2003/linkbase"\n`;
+            xml += `  xmlns:xlink="http://www.w3.org/1999/xlink"\n`;
+            xml += `  xmlns:iso4217="http://www.xbrl.org/2003/iso4217"\n`;
+            xml += `  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"\n`;
+            xml += `>\n\n`;
+
+            // Tautan referensi skema XBRL (SchemaRef)
+            xml += `  <link:schemaRef xlink:type="simple" xlink:href="${taxonomyUri}/taxonomy.xsd" />\n\n`;
+
+            // Buat kontainer konteks entitas & periode instan secara dinamis
+            const finalContexts = contexts.size > 0 ? Array.from(contexts) : ['default_context'];
+            finalContexts.forEach(ctx => {
+                xml += `  <xbrli:context id="${ctx}">\n`;
+                xml += `    <xbrli:entity>\n`;
+                xml += `      <xbrli:identifier scheme="${scheme}">${entityId}</xbrli:identifier>\n`;
+                xml += `    </xbrli:entity>\n`;
+                xml += `    <xbrli:period>\n`;
+                xml += `      <xbrli:instant>${periodDate}</xbrli:instant>\n`;
+                xml += `    </xbrli:period>\n`;
+                xml += `  </xbrli:context>\n\n`;
+            });
+
+            // Buat kontainer Unit mata uang secara dinamis
+            const finalUnits = units.size > 0 ? Array.from(units) : ['IDR'];
+            finalUnits.forEach(unit => {
+                xml += `  <xbrli:unit id="${unit}">\n`;
+                xml += `    <xbrli:measure>iso4217:${unit}</xbrli:measure>\n`;
+                xml += `  </xbrli:unit>\n\n`;
+            });
+
+            // Memetakan setiap baris CSV menjadi elemen data laporan keuangan XBRL (Facts)
+            xml += `  <!-- Laporan Elemen Data (Financial Facts) -->\n`;
+            parsedCSVData.rows.forEach(row => {
+                // Gunakan mapping yang fleksibel jika ada ketidaksesuaian nama kolom
+                const element = row.Element || row.element || row.Item || row.item || 'UnnamedFact';
+                const value = row.Value || row.value || '0';
+                const contextRef = row.Context || row.context || 'default_context';
+                const unitRef = row.Unit || row.unit || 'IDR';
+                const decimals = row.Decimals || row.decimals || '-3';
+
+                // Format penulisan tag XML standar
+                xml += `  <${prefix}:${element} contextRef="${contextRef}" unitRef="${unitRef}" decimals="${decimals}">${value}</${prefix}:${element}>\n`;
+            });
+
+            xml += `\n</xbrli:xbrl>`;
+
+            // Masukkan hasil jadi ke textarea output
+            document.getElementById('xml-output').value = xml;
+        }
+
+        // Fungsi pendeteksi perubahan dinamis pada isian metadata input set
+        const configInputs = ['config-entity-id', 'config-scheme', 'config-prefix', 'config-period', 'config-taxonomy-uri'];
+        configInputs.forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                if (parsedCSVData) {
+                    convertCSVToXBRL();
+                }
+            });
+        });
+
+        // Menyalin hasil XML langsung ke Papan Klip secara aman
+        function copyToClipboard() {
+            const xmlText = document.getElementById('xml-output').value;
+            if (!xmlText) {
+                showToast("Tidak ada data XML untuk disalin. Silakan unggah CSV dahulu.", "alert-circle");
+                return;
+            }
+
+            const textSelection = document.getElementById('xml-output');
+            textSelection.select();
+            textSelection.setSelectionRange(0, 99999); // Untuk perangkat mobile
+
+            try {
+                // Pendekatan eksekusi perintah dokumen yang andal di dalam iFrame sandbox
+                document.execCommand('copy');
+                showToast("XML Berhasil disalin ke papan klip!", "check-circle");
+            } catch (err) {
+                showToast("Gagal menyalin secara otomatis.", "alert-triangle");
+            }
+        }
+
+        // Mengunduh berkas fisik XBRL XML ke memori lokal komputer pengguna
+        function downloadXBRL() {
+            const xmlContent = document.getElementById('xml-output').value;
+            if (!xmlContent) {
+                showToast("Tidak ada data XML untuk diunduh.", "alert-circle");
+                return;
+            }
+
+            const prefix = document.getElementById('config-prefix').value.trim() || 'xbrl';
+            const filename = `${prefix}-report-${new Date().toISOString().slice(0,10)}.xml`;
+            const blob = new Blob([xmlContent], { type: 'text/xml;charset=utf-8;' });
+            
+            // Simulasi elemen anchor untuk trigger unduhan
+            const link = document.createElement("a");
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast(`Unduhan file ${filename} dimulai!`, "download");
+            }
+        }
+
+        // Tampilan Toast Kustom yang elegan sebagai pengganti fungsi 'alert()' standard
+        function showToast(message, iconName = 'check-circle') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMsg.innerText = message;
+            toastIcon.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5"></i>`;
+            lucide.createIcons(); // render ulang ikon lucide baru
+
+            // Animasikan masuk
+            toast.classList.remove('translate-y-10', 'opacity-0', 'pointer-events-none');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            // Sembunyikan setelah 3.5 detik
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-10', 'opacity-0', 'pointer-events-none');
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
